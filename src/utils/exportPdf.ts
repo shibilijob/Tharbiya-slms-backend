@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 
-const QR_LOGIN_URL = "https://tharbiya-slms-frontend.vercel.app";
+const QR_LOGIN_URL = process.env.CLIENT_URL_CLOUD || "https://darunnajath.online";
 
 export interface ParentCredentialExportRow {
   name: string;

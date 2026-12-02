@@ -30,7 +30,9 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET || "",
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
   trustedOrigins: [
-    process.env.CLIENT_URL ||
+    process.env.CLIENT_URL || "https://darunnajath.online",
+    "https://darunnajath.online",
+    "https://www.darunnajath.online",
     "https://tharbiya-slms-frontend.vercel.app",
     "https://tharbiya-slms-backend.onrender.com",
     "http://localhost:5173",
