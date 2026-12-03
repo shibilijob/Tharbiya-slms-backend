@@ -709,33 +709,54 @@ export class MuallimService {
     const studentStringIds = studentIds.map((id) => id.toString());
     const allStudentIds = [...studentObjectIds, ...studentStringIds];
 
-    // 2. Fetch daily attendance records for this month
-    const currentMonthRecords = await Attendance.find({
-      studentId: { $in: allStudentIds },
-      date: { $gte: startOfMonth, $lte: endOfMonth },
-    });
-
-    // 3. Fetch prior months backlog records (months before targetYear-targetMonth)
-    const priorBacklogs = await MonthlyAttendanceBacklog.find({
-      studentId: { $in: allStudentIds },
-      $or: [
-        { year: { $lt: targetYear } },
-        { year: targetYear, month: { $lt: targetMonth } },
-      ],
-    });
+    // 2 & 3. Fetch current month daily attendance, prior months daily attendance, and prior months backlog records in parallel
+    const [currentMonthRecords, priorDailyRecords, priorBacklogs] = await Promise.all([
+      Attendance.find({
+        studentId: { $in: allStudentIds },
+        date: { $gte: startOfMonth, $lte: endOfMonth },
+      }),
+      Attendance.find({
+        studentId: { $in: allStudentIds },
+        date: { $lt: startOfMonth },
+      }),
+      MonthlyAttendanceBacklog.find({
+        studentId: { $in: allStudentIds },
+        $or: [
+          { year: { $lt: targetYear } },
+          { year: targetYear, month: { $lt: targetMonth } },
+        ],
+      }),
+    ]);
 
     console.log(`[getClassAttendanceStats] Class: ${classId} (${classObjectId}), Year: ${targetYear}, Month: ${targetMonth}, Students: ${students.length}`);
-    console.log(`[getClassAttendanceStats] priorBacklogs.length: ${priorBacklogs.length}`);
+    console.log(`[getClassAttendanceStats] priorBacklogs.length: ${priorBacklogs.length}, priorDailyRecords.length: ${priorDailyRecords.length}`);
 
-    // 4. Calculate total unique marked school days for this class in current month (excluding class holidays)
-    const classSchoolDates = new Set<string>();
-    for (const r of currentMonthRecords) {
-      if (r.status && r.status !== "HOLIDAY") {
-        const dStr = r.date instanceof Date ? r.date.toISOString().split("T")[0] : String(r.date).split("T")[0];
-        classSchoolDates.add(dStr);
+    // 4. Helper to calculate total unique non-holiday school days and per-student daily attendance
+    const getUniqueSchoolDatesCount = (recs: typeof currentMonthRecords): number => {
+      const schoolDates = new Set<string>();
+      for (const r of recs) {
+        if (r.status && r.status !== "HOLIDAY") {
+          const dStr = r.date instanceof Date ? r.date.toISOString().split("T")[0] : String(r.date).split("T")[0];
+          schoolDates.add(dStr);
+        }
       }
-    }
-    const classSchoolDays = classSchoolDates.size;
+      return schoolDates.size;
+    };
+
+    const computeDailyStatsForStudent = (
+      recs: typeof currentMonthRecords,
+      studentId: string,
+      schoolDaysCount: number
+    ) => {
+      const sRecs = recs.filter((r) => String(r.studentId) === studentId);
+      const attended = sRecs.filter((r) => r.status === "PRESENT").length;
+      const studentNonHolidayRecs = sRecs.filter((r) => r.status !== "HOLIDAY").length;
+      const working = Math.max(schoolDaysCount, studentNonHolidayRecs);
+      return { attended, working };
+    };
+
+    const classSchoolDays = getUniqueSchoolDatesCount(currentMonthRecords);
+    const priorClassSchoolDays = getUniqueSchoolDatesCount(priorDailyRecords);
 
     const stats: Record<string, StudentAttendanceCardStat> = {};
     const list: StudentAttendanceCardStat[] = [];
@@ -743,18 +764,28 @@ export class MuallimService {
     for (const student of students) {
       const sId = student._id.toString();
 
-      // Current Month: PRESENT count vs marked class school days
-      const sCurrentRecs = currentMonthRecords.filter((r) => String(r.studentId) === sId);
-      const attendedCur = sCurrentRecs.filter((r) => r.status === "PRESENT").length;
-      const studentNonHolidayRecs = sCurrentRecs.filter((r) => r.status !== "HOLIDAY").length;
-      const workingCur = Math.max(classSchoolDays, studentNonHolidayRecs);
+      // Current Month: PRESENT count vs marked class school days (excluding HOLIDAY)
+      const { attended: attendedCur, working: workingCur } = computeDailyStatsForStudent(
+        currentMonthRecords,
+        sId,
+        classSchoolDays
+      );
 
-      // Previous Months: Sum of attendedDays / totalWorkingDays from backlog
+      // Previous Months: Combine MonthlyAttendanceBacklog + prior daily Attendance records (excluding HOLIDAY)
       const sBacklogs = priorBacklogs.filter((b) => String(b.studentId) === sId);
-      const attendedPrev = sBacklogs.reduce((sum, b) => sum + (Number(b.attendedDays) || 0), 0);
-      const workingPrev = sBacklogs.reduce((sum, b) => sum + (Number(b.totalWorkingDays) || 0), 0);
+      const attendedBacklog = sBacklogs.reduce((sum, b) => sum + (Number(b.attendedDays) || 0), 0);
+      const workingBacklog = sBacklogs.reduce((sum, b) => sum + (Number(b.totalWorkingDays) || 0), 0);
 
-      // Total: (PREV attendedDays + CURRENT PRESENT) / (PREV workingDays + CURRENT marked days)
+      const { attended: attendedPriorDaily, working: workingPriorDaily } = computeDailyStatsForStudent(
+        priorDailyRecords,
+        sId,
+        priorClassSchoolDays
+      );
+
+      const attendedPrev = attendedBacklog + attendedPriorDaily;
+      const workingPrev = workingBacklog + workingPriorDaily;
+
+      // Total: (PREV attended + CURRENT PRESENT) / (PREV working + CURRENT working)
       const attendedTot = attendedPrev + attendedCur;
       const workingTot = workingPrev + workingCur;
 
