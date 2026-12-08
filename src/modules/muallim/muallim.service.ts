@@ -728,9 +728,6 @@ export class MuallimService {
       }),
     ]);
 
-    console.log(`[getClassAttendanceStats] Class: ${classId} (${classObjectId}), Year: ${targetYear}, Month: ${targetMonth}, Students: ${students.length}`);
-    console.log(`[getClassAttendanceStats] priorBacklogs.length: ${priorBacklogs.length}, priorDailyRecords.length: ${priorDailyRecords.length}`);
-
     // 4. Helper to calculate total unique non-holiday school days and per-student daily attendance
     const getUniqueSchoolDatesCount = (recs: typeof currentMonthRecords): number => {
       const schoolDates = new Set<string>();
