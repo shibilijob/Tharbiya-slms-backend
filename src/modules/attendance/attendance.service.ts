@@ -57,7 +57,7 @@ export class AttendanceService {
     startDate?: string,
     endDate?: string,
     beforeDate?: Date
-  ): Promise<{ records: any[]; summary: StudentAttendanceSummary }> {
+  ): Promise<{ records: any[]; backlogs: any[]; summary: StudentAttendanceSummary }> {
     return muallimService.getStudentAttendance(studentId, startDate, endDate, beforeDate);
   }
 
