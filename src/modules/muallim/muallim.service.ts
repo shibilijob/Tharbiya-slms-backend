@@ -334,7 +334,7 @@ export class MuallimService {
     startDate?: string,
     endDate?: string,
     beforeDate?: Date
-  ): Promise<{ records: any[]; summary: StudentAttendanceSummary }> {
+  ): Promise<{ records: any[]; backlogs: any[]; summary: StudentAttendanceSummary }> {
     const studentObjectId = new mongoose.Types.ObjectId(studentId);
     const query: any = { studentId: studentObjectId };
 
@@ -378,6 +378,28 @@ export class MuallimService {
     const backlogTotalWorking = filteredBacklogs.reduce((sum, b) => sum + (Number(b.totalWorkingDays) || 0), 0);
     const backlogAbsent = Math.max(0, backlogTotalWorking - backlogAttended);
 
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    const backlogs = [...filteredBacklogs]
+      .sort((a, b) => (Number(b.year) - Number(a.year)) || (Number(b.month) - Number(a.month)))
+      .map((b) => ({
+        id: b._id.toString(),
+        studentId: b.studentId.toString(),
+        classId: b.classId ? b.classId.toString() : "",
+        year: Number(b.year),
+        month: Number(b.month),
+        monthName: b.monthName || MONTH_NAMES[Number(b.month) - 1] || `Month ${b.month}`,
+        totalWorkingDays: Number(b.totalWorkingDays) || 0,
+        attendedDays: Number(b.attendedDays) || 0,
+        percentage:
+          Number(b.totalWorkingDays) > 0
+            ? Math.round((Number(b.attendedDays) / Number(b.totalWorkingDays)) * 100)
+            : 0,
+      }));
+
     // Combine statistics:
     // Total Attended = Daily Present + Backlog Attended
     // Total Working = Daily Working + Backlog Total Working Days
@@ -389,6 +411,7 @@ export class MuallimService {
 
     return {
       records,
+      backlogs,
       summary: {
         studentId,
         totalDays,

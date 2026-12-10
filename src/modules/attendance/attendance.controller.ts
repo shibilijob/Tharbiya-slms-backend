@@ -190,6 +190,7 @@ export class AttendanceController {
       success: true,
       data: result,
       records: result.records,
+      backlogs: result.backlogs,
       summary: result.summary,
     });
   });
