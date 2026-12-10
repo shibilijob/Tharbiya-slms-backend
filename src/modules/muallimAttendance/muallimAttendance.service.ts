@@ -158,7 +158,7 @@ export class MuallimAttendanceService {
     const targetDate = this.normalizeDate(data.date);
     const markedByObjectId = new mongoose.Types.ObjectId(markedById);
 
-    const validStatuses = new Set(["PRESENT", "CL", "HPL", "LLP", "HOLIDAY"]);
+    const validStatuses = new Set(["PRESENT", "CL", "DL", "HPL", "LLP", "HOLIDAY"]);
     const validShifts = new Set(["SHIFT_1", "SHIFT_2", "SHIFT_3"]);
 
     const operations: any[] = [];
@@ -467,6 +467,7 @@ export class MuallimAttendanceService {
       // Compute status totals
       let presentShifts = 0;
       let clShifts = 0;
+      let dlShifts = 0;
       let hplShifts = 0;
       let llpShifts = 0;
       let holidayShifts = 0;
@@ -474,6 +475,7 @@ export class MuallimAttendanceService {
       for (const r of mRecords) {
         if (r.status === "PRESENT") presentShifts++;
         else if (r.status === "CL") clShifts++;
+        else if (r.status === "DL") dlShifts++;
         else if (r.status === "HPL") hplShifts++;
         else if (r.status === "LLP") llpShifts++;
         else if (r.status === "HOLIDAY") holidayShifts++;
@@ -495,9 +497,9 @@ export class MuallimAttendanceService {
       // Total scheduled shifts:
       // Requirement 10: "Attendance percentage = (Present shifts / Total scheduled shifts) × 100.
       // For percentage calculation, exclude HOLIDAY and Not Recorded shifts from the denominator."
-      // Therefore, Total scheduled shifts = Present shifts + CL shifts + HPL shifts + LLP shifts
+      // Therefore, Total scheduled shifts = Present shifts + CL shifts + DL shifts + HPL shifts + LLP shifts
       const totalScheduledShifts =
-        presentShifts + clShifts + hplShifts + llpShifts;
+        presentShifts + clShifts + dlShifts + hplShifts + llpShifts;
 
       const attendancePercentage =
         totalScheduledShifts > 0
@@ -507,22 +509,26 @@ export class MuallimAttendanceService {
       // Day-equivalent calculations (divide shift counts by 3)
       const presentDayEquivalent = Number((presentShifts / 3).toFixed(2));
       const clDayEquivalent = Number((clShifts / 3).toFixed(2));
+      const dlDayEquivalent = Number((dlShifts / 3).toFixed(2));
       const hplDayEquivalent = Number((hplShifts / 3).toFixed(2));
       const llpDayEquivalent = Number((llpShifts / 3).toFixed(2));
       const holidayDayEquivalent = Number((holidayShifts / 3).toFixed(2));
 
       // Cumulative leaves from January 1 up to and including the selected month
       let cumulativeClShifts = 0;
+      let cumulativeDlShifts = 0;
       let cumulativeHplShifts = 0;
       let cumulativeLlpShifts = 0;
 
       for (const r of mYtdRecords) {
         if (r.status === "CL") cumulativeClShifts++;
+        else if (r.status === "DL") cumulativeDlShifts++;
         else if (r.status === "HPL") cumulativeHplShifts++;
         else if (r.status === "LLP") cumulativeLlpShifts++;
       }
 
       const cumulativeClDayEquivalent = Number((cumulativeClShifts / 3).toFixed(2));
+      const cumulativeDlDayEquivalent = Number((cumulativeDlShifts / 3).toFixed(2));
       const cumulativeHplDayEquivalent = Number((cumulativeHplShifts / 3).toFixed(2));
       const cumulativeLlpDayEquivalent = Number((cumulativeLlpShifts / 3).toFixed(2));
 
@@ -532,20 +538,24 @@ export class MuallimAttendanceService {
           totalScheduledShifts,
           presentShifts,
           clShifts,
+          dlShifts,
           hplShifts,
           llpShifts,
           holidayShifts,
           notRecordedShifts,
           presentDayEquivalent,
           clDayEquivalent,
+          dlDayEquivalent,
           hplDayEquivalent,
           llpDayEquivalent,
           holidayDayEquivalent,
           attendancePercentage,
           cumulativeClShifts,
+          cumulativeDlShifts,
           cumulativeHplShifts,
           cumulativeLlpShifts,
           cumulativeClDayEquivalent,
+          cumulativeDlDayEquivalent,
           cumulativeHplDayEquivalent,
           cumulativeLlpDayEquivalent,
         },

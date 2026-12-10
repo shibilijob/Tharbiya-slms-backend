@@ -34,7 +34,7 @@ const muallimAttendanceSchema = new Schema<IMuallimAttendance>(
     },
     status: {
       type: String,
-      enum: ["PRESENT", "CL", "HPL", "LLP", "HOLIDAY"],
+      enum: ["PRESENT", "CL", "DL", "HPL", "LLP", "HOLIDAY"],
       required: true,
     },
     remarks: {
