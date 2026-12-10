@@ -54,20 +54,24 @@ export interface MuallimPdfReportItem {
     totalScheduledShifts: number;
     presentShifts: number;
     clShifts: number;
+    dlShifts?: number;
     hplShifts: number;
     llpShifts: number;
     holidayShifts: number;
     notRecordedShifts: number;
     presentDayEquivalent: number;
     clDayEquivalent: number;
+    dlDayEquivalent?: number;
     hplDayEquivalent: number;
     llpDayEquivalent: number;
     holidayDayEquivalent: number;
     attendancePercentage: number;
     cumulativeClShifts?: number;
+    cumulativeDlShifts?: number;
     cumulativeHplShifts?: number;
     cumulativeLlpShifts?: number;
     cumulativeClDayEquivalent?: number;
+    cumulativeDlDayEquivalent?: number;
     cumulativeHplDayEquivalent?: number;
     cumulativeLlpDayEquivalent?: number;
   };
@@ -160,9 +164,11 @@ export const generateMuallimMonthlyAttendancePdf = async (
 
     y += 40;
 
-    // Monthly Statistics Summary Box (7 metric blocks)
-    const statBoxWidth = contentWidth / 7;
+    // Monthly Statistics Summary Box (8 metric blocks)
+    const statBoxWidth = contentWidth / 8;
     const statBoxHeight = 36;
+    const dlShiftsVal = item.stats.dlShifts ?? 0;
+    const dlDayEqVal = item.stats.dlDayEquivalent ?? 0;
     const statBoxes = [
       {
         label: "Scheduled",
@@ -181,6 +187,12 @@ export const generateMuallimMonthlyAttendancePdf = async (
         val: `${item.stats.clShifts} shifts`,
         sub: `${formatLeaveDays(item.stats.clDayEquivalent, item.stats.clShifts)} days`,
         color: "#2563EB",
+      },
+      {
+        label: "Duty Leave",
+        val: `${dlShiftsVal} shifts`,
+        sub: `${formatLeaveDays(dlDayEqVal, dlShiftsVal)} days`,
+        color: "#0891B2",
       },
       {
         label: "Half Pay Leave",
@@ -304,6 +316,9 @@ export const generateMuallimMonthlyAttendancePdf = async (
         } else if (status === "CL") {
           doc.fillColor("#2563EB").font("Helvetica-Bold").fontSize(7.5);
           doc.text("CL (Casual Leave)", cellX + 4, y + 6, { width: width - 8 });
+        } else if (status === "DL") {
+          doc.fillColor("#0891B2").font("Helvetica-Bold").fontSize(7.5);
+          doc.text("DL (Duty Leave)", cellX + 4, y + 6, { width: width - 8 });
         } else if (status === "HPL") {
           doc.fillColor("#D97706").font("Helvetica-Bold").fontSize(7.5);
           doc.text("HPL (Half Pay Leave)", cellX + 4, y + 6, { width: width - 8 });

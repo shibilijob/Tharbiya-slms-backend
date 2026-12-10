@@ -24,10 +24,11 @@ export type MuallimShiftId = "SHIFT_1" | "SHIFT_2" | "SHIFT_3";
 export const MUALLIM_ATTENDANCE_STATUSES = [
   { id: "PRESENT", label: "Present", code: "P", color: "#0F6B50" },
   { id: "CL", label: "CL", description: "Casual Leave", code: "CL", color: "#2563EB" },
+  { id: "DL", label: "DL", description: "Duty Leave", code: "DL", color: "#0891B2" },
   { id: "HPL", label: "HPL", description: "Half Pay Leave", code: "HPL", color: "#D97706" },
   { id: "LLP", label: "LLP", description: "Leave Without Pay", code: "LLP", color: "#DC2626" },
   { id: "HOLIDAY", label: "Holiday", description: "Institutional Holiday", code: "H", color: "#7C3AED" },
 ] as const;
 
-export type MuallimAttendanceStatusType = "PRESENT" | "CL" | "HPL" | "LLP" | "HOLIDAY";
+export type MuallimAttendanceStatusType = "PRESENT" | "CL" | "DL" | "HPL" | "LLP" | "HOLIDAY";
 
