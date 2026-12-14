@@ -242,25 +242,20 @@ export class ParentService {
     const cls = student.classId;
     const teacher = cls?.classTeacherId;
 
-    // Fetch child's attendance summary
-    const attendanceRes = await muallimService.getStudentAttendance(
-      student._id.toString(),
-      undefined,
-      undefined,
-      getFirstDayOfCurrentMonthForAttendance()
-    );
+    const [attendanceRes, hifzSummary, practicalReport, achievements] = await Promise.all([
+      muallimService.getStudentAttendance(
+        student._id.toString(),
+        undefined,
+        undefined,
+        getFirstDayOfCurrentMonthForAttendance()
+      ),
+      muallimService.getStudentHifzSummary(student._id.toString()),
+      muallimService.getStudentPracticalReport(student._id.toString()),
+      muallimService.getAchievements({
+        studentId: student._id.toString(),
+      }),
+    ]);
     const attendancePercentage = attendanceRes.summary.percentage;
-
-    // Fetch child's Hifz summary
-    const hifzSummary = await muallimService.getStudentHifzSummary(student._id.toString());
-
-    // Fetch child's Practical report
-    const practicalReport = await muallimService.getStudentPracticalReport(student._id.toString());
-
-    // Fetch child's latest achievements
-    const achievements = await muallimService.getAchievements({
-      studentId: student._id.toString(),
-    });
 
     return {
       id: student._id.toString(),

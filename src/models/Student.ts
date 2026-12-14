@@ -99,6 +99,11 @@ const studentSchema = new Schema<IStudent>(
   }
 );
 
+// Query performance indexes
+studentSchema.index({ classId: 1, isActive: 1, rollNumber: 1 });
+studentSchema.index({ parentId: 1, isActive: 1 });
+studentSchema.index({ isActive: 1, name: 1 });
+
 // Class-specific unique index for non-null roll numbers
 studentSchema.index(
   { classId: 1, rollNumber: 1 },
