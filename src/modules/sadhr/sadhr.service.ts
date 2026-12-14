@@ -253,20 +253,28 @@ export class SadhrService {
   async getAllClassesWithTeachers(): Promise<ClassResponseDTO[]> {
     if (!Class) return [];
 
-    const classes = await Class.find({ isActive: true })
-      .populate("classTeacherId", "name phone email role designation");
+    const [classes, countDocs] = await Promise.all([
+      Class.find({ isActive: true })
+        .populate("classTeacherId", "name phone email role designation")
+        .lean(),
+      Student.aggregate([
+        { $match: { isActive: true } },
+        { $group: { _id: "$classId", count: { $sum: 1 } } },
+      ]),
+    ]);
 
     // Natural sort: Class 1, Class 2 ... Class 10
-    classes.sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+    classes.sort((a: any, b: any) =>
+      String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true, sensitivity: "base" })
     );
 
-    const results: ClassResponseDTO[] = [];
-    for (const c of classes) {
-      const studentCount = await Student.countDocuments({ classId: c._id, isActive: true });
-      results.push(formatClassResponse(c, studentCount));
-    }
-    return results;
+    const studentCountByClass = new Map<string, number>(
+      countDocs.map((entry: any) => [String(entry._id), Number(entry.count) || 0])
+    );
+
+    return classes.map((c: any) =>
+      formatClassResponse(c, studentCountByClass.get(c._id.toString()) || 0)
+    );
   }
 
   /**
@@ -491,8 +499,6 @@ export class SadhrService {
       ];
     }
 
-    const total = await Student.countDocuments(filter);
-
     const pipeline: any[] = [
       { $match: filter },
       {
@@ -523,7 +529,10 @@ export class SadhrService {
       { $limit: limit },
     ];
 
-    const rawStudents = await Student.aggregate(pipeline);
+    const [total, rawStudents] = await Promise.all([
+      Student.countDocuments(filter),
+      Student.aggregate(pipeline),
+    ]);
     const students = await Student.populate(rawStudents, [
       { path: "parentId", select: "name phone email" },
       {
@@ -1253,13 +1262,21 @@ export class SadhrService {
     const parents = await User.find({
       role: "PARENT",
       isActive: true,
-    }).sort({ createdAt: -1 });
+    })
+      .select("name phone email password role isActive createdAt updatedAt")
+      .sort({ createdAt: -1 })
+      .lean();
 
     const parentIds = parents.map((p) => p._id);
-    const students = await Student.find({
-      parentId: { $in: parentIds },
-      isActive: true,
-    }).populate("classId", "name division");
+    const students = parentIds.length > 0
+      ? await Student.find({
+          parentId: { $in: parentIds },
+          isActive: true,
+        })
+          .select("name admissionNumber parentId classId")
+          .populate("classId", "name division")
+          .lean()
+      : [];
 
     const childrenByParent = new Map<string, any[]>();
     for (const s of students) {

@@ -725,7 +725,9 @@ export class MuallimService {
     const students = await Student.find({
       classId: classObjectId,
       isActive: true,
-    }).select("_id name admissionNumber");
+    })
+      .select("_id name admissionNumber")
+      .lean();
 
     const studentIds = students.map((s) => s._id);
     const studentObjectIds = studentIds.map((id) => new mongoose.Types.ObjectId(id));
@@ -737,18 +739,24 @@ export class MuallimService {
       Attendance.find({
         studentId: { $in: allStudentIds },
         date: { $gte: startOfMonth, $lte: endOfMonth },
-      }),
+      })
+        .select("studentId date status")
+        .lean(),
       Attendance.find({
         studentId: { $in: allStudentIds },
         date: { $lt: startOfMonth },
-      }),
+      })
+        .select("studentId date status")
+        .lean(),
       MonthlyAttendanceBacklog.find({
         studentId: { $in: allStudentIds },
         $or: [
           { year: { $lt: targetYear } },
           { year: targetYear, month: { $lt: targetMonth } },
         ],
-      }),
+      })
+        .select("studentId attendedDays totalWorkingDays year month")
+        .lean(),
     ]);
 
     // 4. Helper to calculate total unique non-holiday school days and per-student daily attendance
@@ -1469,39 +1477,46 @@ export class MuallimService {
       classIds = [selected];
     }
 
-    const totalStudents = await Student.countDocuments({
-      classId: { $in: classIds },
-      isActive: true,
-    });
-
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
 
-    const todayAttendance = await Attendance.find({
-      classId: { $in: classIds },
-      date: today,
-    }).select("status");
+    const [
+      totalStudents,
+      todayAttendance,
+      recentHifzRecordsCount,
+      recentEvaluationsCount,
+      awardsGivenCount,
+    ] = await Promise.all([
+      Student.countDocuments({
+        classId: { $in: classIds },
+        isActive: true,
+      }),
+      Attendance.find({
+        classId: { $in: classIds },
+        date: today,
+      })
+        .select("status")
+        .lean(),
+      HifzRecord.countDocuments({
+        classId: { $in: classIds },
+      }),
+      PracticalEvaluation.countDocuments({
+        classId: { $in: classIds },
+      }),
+      mongoose.Types.ObjectId.isValid(muallimId)
+        ? Achievement.countDocuments({
+            awardedById: new mongoose.Types.ObjectId(muallimId),
+            classId: { $in: classIds },
+            isActive: true,
+          })
+        : Promise.resolve(0),
+    ]);
+
     const todayAttendanceCount = todayAttendance.length;
     const countedAttendance = todayAttendance.filter((record) => record.status !== "HOLIDAY");
     const presentAttendance = countedAttendance.filter((record) => record.status === "PRESENT").length;
     const todayAttendancePercentage = countedAttendance.length > 0
       ? Number(((presentAttendance / countedAttendance.length) * 100).toFixed(1))
-      : 0;
-
-    const recentHifzRecordsCount = await HifzRecord.countDocuments({
-      classId: { $in: classIds },
-    });
-
-    const recentEvaluationsCount = await PracticalEvaluation.countDocuments({
-      classId: { $in: classIds },
-    });
-
-    const awardsGivenCount = mongoose.Types.ObjectId.isValid(muallimId)
-      ? await Achievement.countDocuments({
-        awardedById: new mongoose.Types.ObjectId(muallimId),
-        classId: { $in: classIds },
-        isActive: true,
-      })
       : 0;
 
     return {
